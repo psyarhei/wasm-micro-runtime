@@ -37,7 +37,7 @@ jobs:
           cd product-mini/platforms/windows/
           mkdir build
           cd build
-          cmake .. -DBUILD_SHARED_LIBS=ON -WAMR_BUILD_EXCE_HANDLING=${{ inputs.WAMR_BUILD_EXCE_HANDLING && '1' || '0' }}
+          cmake .. -DBUILD_SHARED_LIBS=ON -DWAMR_BUILD_EXCE_HANDLING=${{ inputs.WAMR_BUILD_EXCE_HANDLING && '1' || '0' }}
           cmake --build . --config ${{ inputs.config }}
 
       - name: Upload libiwasm.dll
