@@ -1727,18 +1727,19 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
                     cell_num_to_copy = 0;
                 }
                 else {
-                    /* get tag type */
-                    uint8 tag_type_index =
-                        module->module->tags[exception_tag_index]->type;
-                    cell_num_to_copy =
-                        wasm_types[tag_type_index]->param_cell_num;
+                    /* instance tags include both imported and local tags */
+                    WASMTagInstance *tag =
+                        &module->e->tags[exception_tag_index];
+                    WASMFuncType *tag_type =
+                        tag->is_import_tag ? tag->u.tag_import->tag_type
+                                           : tag->u.tag->tag_type;
+                    cell_num_to_copy = tag_type->param_cell_num;
                 }
 
                 /* move exception parameters (if there are any) onto top
-                 * of stack */
+                 * of stack; they are stored right after the tag index */
                 if (cell_num_to_copy > 0) {
-                    word_copy(frame_sp, tgtframe_sp - cell_num_to_copy,
-                              cell_num_to_copy);
+                    word_copy(frame_sp, tgtframe_sp, cell_num_to_copy);
                 }
 
                 frame_sp += cell_num_to_copy;
@@ -1853,8 +1854,7 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
                                                 frame_sp += cell_num_to_copy;
                                             }
 
-                                            /* advance to handler */
-                                            HANDLE_OP_END();
+                                            goto exception_handler_found;
                                         }
                                         break;
                                     }
@@ -1916,8 +1916,7 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
                                         }
                                         /* catch_all has no exception values */
 
-                                        /* advance to handler */
-                                        HANDLE_OP_END();
+                                        goto exception_handler_found;
                                     }
                                     default:
                                         wasm_set_exception(
@@ -1974,6 +1973,11 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
                 wasm_set_exception(
                     module, "WASM_OP_THROW hit the bottom of the frame stack");
                 goto got_exception;
+
+            exception_handler_found:
+                /* Switch dispatch uses continue: leave the handler search
+                   loops before advancing to the handler's first opcode. */
+                HANDLE_OP_END();
             }
 
             HANDLE_OP(EXT_OP_TRY)
