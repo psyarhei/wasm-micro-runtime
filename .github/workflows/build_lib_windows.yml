@@ -18,9 +18,21 @@ on:
         description: Branch, tag, or full commit SHA to build
         type: string
 
+      BUILD_SHARED_LIBS:
+        type: boolean
+        default: false    
+
       WAMR_BUILD_EXCE_HANDLING:
         type: boolean
-        default: true
+        default: false
+
+      Interpreter:
+        type: choice
+        default: disabled
+        options:
+          - disabled
+          - classic
+          - fast
 
 jobs:
   build-windows:
@@ -37,12 +49,17 @@ jobs:
           cd product-mini/platforms/windows/
           mkdir build
           cd build
-          cmake .. -DBUILD_SHARED_LIBS=ON -DWAMR_BUILD_EXCE_HANDLING=${{ inputs.WAMR_BUILD_EXCE_HANDLING && '1' || '0' }}
+          cmake .. `
+            -DBUILD_SHARED_LIBS=${{ inputs.WAMR_BUILD_EXCE_HANDLING && 'ON' || 'OFF' }} `
+            -DWAMR_BUILD_EXCE_HANDLING=${{ inputs.WAMR_BUILD_EXCE_HANDLING && '1' || '0' }} `
+            -DWAMR_BUILD_INTERP=${{ inputs.WAMR_BUILD_EXCE_HANDLING == 'disabled' && '0' || '1' }} `
+            -DWAMR_BUILD_FAST_INTERP=${{ inputs.WAMR_BUILD_EXCE_HANDLING == 'fast' && '1' || '0' }}
+            
           cmake --build . --config ${{ inputs.config }}
 
-      - name: Upload libiwasm.dll
+      - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: libiwasm-windows-release
-          path: product-mini/platforms/windows/build/${{ inputs.config }}/libiwasm.dll
+          name: windows-release
+          path: product-mini/platforms/windows/build/${{ inputs.config }}
           if-no-files-found: error
