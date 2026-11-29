@@ -18,6 +18,10 @@ on:
         description: Branch, tag, or full commit SHA to build
         type: string
 
+      WAMR_BUILD_EXCE_HANDLING:
+        type: boolean
+        default: true
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -33,7 +37,7 @@ jobs:
           cd product-mini/platforms/windows/
           mkdir build
           cd build
-          cmake .. -DBUILD_SHARED_LIBS=ON
+          cmake .. -DBUILD_SHARED_LIBS=ON -WAMR_BUILD_EXCE_HANDLING=${{ inputs.WAMR_BUILD_EXCE_HANDLING && '1' || '0' }}
           cmake --build . --config ${{ inputs.config }}
 
       - name: Upload libiwasm.dll
