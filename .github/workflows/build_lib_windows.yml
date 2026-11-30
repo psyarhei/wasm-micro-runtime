@@ -84,11 +84,8 @@ jobs:
         shell: pwsh
         run: |
           cd product-mini/platforms/windows/
-          mkdir build
-          cd build
-          cmake .. ${{ steps.cmake_options.outputs.options }}
-            
-          cmake --build . --config ${{ inputs.config }}
+          cmake -S . -B build ${{ steps.cmake_options.outputs.options }}
+          cmake --build build --config ${{ inputs.config }} --parallel 4
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
