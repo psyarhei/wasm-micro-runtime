@@ -19,20 +19,37 @@ on:
         type: string
 
       BUILD_SHARED_LIBS:
-        type: boolean
-        default: false    
+        type: choice
+        default: default
+        options:
+          - ON
+          - OFF
+          - default
 
       WAMR_BUILD_EXCE_HANDLING:
-        type: boolean
-        default: false
-
-      Interpreter:
         type: choice
-        default: disabled
+        default: default
         options:
-          - disabled
-          - classic
-          - fast
+          - 1
+          - 0
+          - default
+
+      WAMR_BUILD_INTERP:
+        type: choice
+        default: default
+        options:
+          - 1
+          - 0
+          - default
+          - default
+
+      WAMR_BUILD_FAST_INTERP:
+        type: choice
+        default: default
+        options:
+          - 1
+          - 0
+          - default
 
 jobs:
   build-windows:
@@ -43,17 +60,34 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
+      - name: Construct cmake options
+        id: cmake_options
+        shell: pwsh
+        run: |
+          $options = @()
+      
+          @{
+            BUILD_SHARED_LIBS        = '${{ inputs.BUILD_SHARED_LIBS }}'
+            WAMR_BUILD_EXCE_HANDLING = '${{ inputs.WAMR_BUILD_EXCE_HANDLING }}'
+            WAMR_BUILD_INTERP        = '${{ inputs.WAMR_BUILD_INTERP }}'
+            WAMR_BUILD_FAST_INTERP   = '${{ inputs.WAMR_BUILD_FAST_INTERP }}'
+          }.GetEnumerator() | ForEach-Object {
+            if ($_.Value -ne 'default') {
+              $options += "-D$($_.Key)=$($_.Value)"
+            }
+          }
+      
+          $optionsString = $options -join ' '
+          Write-Host $optionsString
+          "options=$optionsString" >> $env:GITHUB_OUTPUT
+
       - name: Build libiwasm
         shell: pwsh
         run: |
           cd product-mini/platforms/windows/
           mkdir build
           cd build
-          cmake .. `
-            -DBUILD_SHARED_LIBS=${{ inputs.WAMR_BUILD_EXCE_HANDLING && 'ON' || 'OFF' }} `
-            -DWAMR_BUILD_EXCE_HANDLING=${{ inputs.WAMR_BUILD_EXCE_HANDLING && '1' || '0' }} `
-            -DWAMR_BUILD_INTERP=${{ inputs.WAMR_BUILD_EXCE_HANDLING == 'disabled' && '0' || '1' }} `
-            -DWAMR_BUILD_FAST_INTERP=${{ inputs.WAMR_BUILD_EXCE_HANDLING == 'fast' && '1' || '0' }}
+          cmake .. ${{ steps.cmake_options.outputs.options }}
             
           cmake --build . --config ${{ inputs.config }}
 
