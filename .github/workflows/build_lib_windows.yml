@@ -41,7 +41,6 @@ on:
           - 1
           - 0
           - default
-          - default
 
       WAMR_BUILD_FAST_INTERP:
         type: choice
