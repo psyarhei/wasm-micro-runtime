@@ -1826,11 +1826,14 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
                                                     cell_num_to_copy);
                                                 frame_sp += cell_num_to_copy;
                                                 /* push exception values for
-                                                 * catch
+                                                 * catch, copied from the
+                                                 * rethrow copy above since
+                                                 * the original values may
+                                                 * overlap the destination
                                                  */
                                                 word_copy(
                                                     frame_sp,
-                                                    frame_sp_old
+                                                    frame_sp
                                                         - cell_num_to_copy,
                                                     cell_num_to_copy);
                                                 frame_sp += cell_num_to_copy;
@@ -2067,7 +2070,9 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
             {
                 /* skip the delegate depth */
                 skip_leb(frame_ip);
-                /* leave the frame like WASM_OP_END */
+                /* leave the frame, dropping the handler pointers below the
+                 * results */
+                POP_CSP_N(0);
                 POP_CSP();
                 HANDLE_OP_END();
             }
@@ -2198,6 +2203,29 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
             HANDLE_OP(WASM_OP_END)
             {
                 if (frame_csp > frame->csp_bottom + 1) {
+#if WASM_ENABLE_EXCE_HANDLING != 0
+                    /* try/catch/catch_all keep handler pointers or the
+                     * caught exception below the block results, so move the
+                     * results down to the block's stack base */
+                    uint8 label_type = (frame_csp - 1)->label_type;
+                    if (label_type == LABEL_TYPE_TRY
+                        || label_type == LABEL_TYPE_CATCH
+                        || label_type == LABEL_TYPE_CATCH_ALL) {
+                        uint32 *frame_sp_old = frame_sp;
+                        uint32 cell_num_to_copy = (frame_csp - 1)->cell_num;
+                        frame_sp = (frame_csp - 1)->frame_sp;
+                        if (cell_num_to_copy > 0) {
+                            word_copy(frame_sp, frame_sp_old - cell_num_to_copy,
+                                      cell_num_to_copy);
+                            frame_ref_copy(
+                                FRAME_REF(frame_sp),
+                                FRAME_REF(frame_sp_old - cell_num_to_copy),
+                                cell_num_to_copy);
+                        }
+                        frame_sp += cell_num_to_copy;
+                        CLEAR_FRAME_REF(frame_sp, frame_sp_old - frame_sp);
+                    }
+#endif
                     POP_CSP();
                 }
                 else { /* end of function, treat as WASM_OP_RETURN */
