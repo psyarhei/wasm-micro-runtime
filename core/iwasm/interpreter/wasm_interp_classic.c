@@ -1721,8 +1721,7 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
                 /* move exception parameters (if there are any) onto top
                  * of stack */
                 if (cell_num_to_copy > 0) {
-                    word_copy(frame_sp, tgtframe_sp - cell_num_to_copy,
-                              cell_num_to_copy);
+                    word_copy(frame_sp, tgtframe_sp, cell_num_to_copy);
                 }
 
                 frame_sp += cell_num_to_copy;
@@ -1838,7 +1837,7 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
                                             }
 
                                             /* advance to handler */
-                                            HANDLE_OP_END();
+                                            goto handle_exception;
                                         }
                                         break;
                                     }
@@ -1901,7 +1900,7 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
                                         /* catch_all has no exception values */
 
                                         /* advance to handler */
-                                        HANDLE_OP_END();
+                                        goto handle_exception;
                                     }
                                     default:
                                         wasm_set_exception(
@@ -1952,6 +1951,9 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
 
                 } while (1);
             }
+
+            handle_exception:
+                HANDLE_OP_END();
 
                 /* something went wrong. normally, we should always find the
                  * func label. if not, stop the interpreter */
